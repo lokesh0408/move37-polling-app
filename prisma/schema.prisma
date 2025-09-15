@@ -1,0 +1,70 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// User Model: One user can create many polls.
+model User {
+  id           String @id @default(cuid())
+  name         String
+  email        String @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  // Relation Fields
+  polls  Poll[] // A user can have many polls
+  votes  Vote[] // A user can cast many votes
+}
+
+// Poll Model: A poll is created by one user and has many options.
+model Poll {
+  id          String   @id @default(cuid())
+  question    String
+  isPublished Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // One-to-Many relation with User
+  creator   User   @relation(fields: [creatorId], references: [id])
+  creatorId String
+
+  // One-to-Many relation with PollOption
+  options PollOption[]
+}
+
+// PollOption Model: Belongs to one poll and can have many votes.
+model PollOption {
+  id        String   @id @default(cuid())
+  text      String
+  createdAt DateTime @default(now())
+
+  // One-to-Many relation with Poll
+  poll   Poll   @relation(fields: [pollId], references: [id])
+  pollId String
+
+  // Relation to the join table
+  votes Vote[]
+}
+
+// Vote Model: This is the explicit join table for the many-to-many relationship
+// between Users and PollOptions.
+model Vote {
+  id           String   @id @default(cuid())
+  createdAt    DateTime @default(now())
+
+  // Many-to-One relation with User
+  user   User   @relation(fields: [userId], references: [id])
+  userId String
+
+  // Many-to-One relation with PollOption
+  pollOption   PollOption @relation(fields: [pollOptionId], references: [id])
+  pollOptionId String
+
+  // Ensures a user can only vote once per option.
+  @@unique([userId, pollOptionId])
+}
